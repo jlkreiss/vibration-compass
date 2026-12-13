@@ -1,0 +1,7 @@
+version: '1.0.0'
+name: 'Vibration Compass'
+description: 'https://raw.githubusercontent.com/jlkreiss/vibration-compass/main/RELEASE.md'
+website: 'https://github.com/jlkreiss/vibration-compass'
+licenses: ['CERN-OHL-S-2.0', 'CC-BY-SA-4.0']
+documentation: 'https://github.com/jlkreiss/vibration-compass/blob/main/README.md'
+issues: 'https://github.com/jlkreiss/vibration-compass/issues'

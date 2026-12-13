@@ -1,0 +1,2 @@
+PASS: 3 inputs, 3 outputs, 1 common return, 36 verified component pins.
+PASS: KiCad ERC, no errors or warnings with standard libraries.
