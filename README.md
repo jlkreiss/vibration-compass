@@ -25,3 +25,7 @@ Copyright 2026 The Rebel Marketer (TRM Open Hardware Studio).
 - Hardware design sources (`Vibration-Compass-Front-End.kicad_sch`, the exported netlist and schematic PDF, and `BOM.csv`): [CERN-OHL-S-2.0](LICENSE-CERN-OHL-S-2.0.txt), strongly reciprocal. Source location: https://github.com/jlkreiss/vibration-compass
 - Original project prose and documentation: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt). Attribute TRM Open Hardware Studio and share distributed adaptations under the same license.
 - Third-party parts and the external USB interface are not TRM designs. Any upstream KiCad symbol material retains its applicable upstream terms.
+
+## Offline bench analyser
+
+[Open the analyser folder](tools/analyzer/) for the offline HTML, editable source, synthetic examples and checks. The analyser is MIT-licensed; this does not change the hardware or documentation licences above. No physical bench validation has been completed.

@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- Standalone analyser — SPDX-License-Identifier: MIT
+MIT License
+
+Copyright (c) 2026 The Rebel Marketer (TRM Open Hardware Studio)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Boussole à vibrations · Analyseur de banc</title>
+<style>
+:root{color-scheme:light;font:16px/1.55 system-ui,sans-serif;background:#f5f7f9;color:#142938}body{max-width:54rem;margin:auto;padding:2rem 1rem 3rem}header{border-top:.35rem solid #00756c;padding-top:1rem}h1{font-size:clamp(1.65rem,5vw,2.4rem);line-height:1.15;margin:.3rem 0}.sub{color:#405760}.panel{margin:1rem 0;padding:1.15rem;border:1px solid #ccd7de;background:white;border-radius:.75rem}label{display:block;font-weight:650}input:not([type=checkbox]),textarea,select{box-sizing:border-box;width:100%;font:inherit;border:1px solid #7d969f;padding:.45rem;border-radius:.3rem;color:inherit;background:white}textarea{min-height:8rem;font:14px/1.5 ui-monospace,monospace}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.9rem}.bar{display:flex;flex-wrap:wrap;gap:.55rem;align-items:end;margin-top:.7rem}.bar label{flex:1;min-width:12rem}button{border:1px solid #00665e;color:#004e49;background:#f1faf8;font:inherit;font-weight:650;border-radius:.35rem;padding:.5rem .75rem;cursor:pointer}button.primary{color:white;background:#00665e}button:disabled{opacity:.5;cursor:default}code,pre{font-family:ui-monospace,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef3f6;padding:.9rem}small{display:block;font-weight:400}.warn{border-left:.25rem solid #9a5c14;padding-left:.7rem}:focus-visible{outline:3px solid #986300;outline-offset:3px}
+</style></head>
+<body><header><div class="sub">TRM Open Hardware Studio · Banc v0.1.0</div><h1>Boussole à vibrations</h1><p>Comparer l’arrivée d’un choc sur trois voies. Ce calcul ne localise ni la source ni une personne.</p></header>
+<section class="panel" aria-labelledby="data-title"><h2 id="data-title">1. Charger la mesure</h2>
+<p>Un seul choc par fichier, avec un début calme. En-tête : <code>time_s,A,B,C</code>. Temps en secondes, valeurs numériques avec un point décimal, séparateur virgule ou point-virgule.</p>
+<label>Fichier CSV<input id="file" type="file" accept=".csv,text/csv,text/plain"></label>
+<div class="bar"><label>Exemple synthétique<select id="example"><option value="clear">A arrive avant C, qui vibre le plus fort</option><option value="tie">Deux arrivées quasi simultanées</option><option value="separate">Chocs trop éloignés dans le temps</option><option value="clipped">Une voie saturée</option></select></label><button id="sample" type="button">Charger l’exemple</button></div>
+<label for="signals">Ou coller le CSV</label><textarea id="signals" spellcheck="false" placeholder="time_s,A,B,C"></textarea><p class="sub" id="input-state">Aucun enregistrement chargé.</p>
+</section>
+<section class="panel" aria-labelledby="setup-title"><h2 id="setup-title">2. Décrire le montage</h2>
+<div class="grid"><label>Début calme (ms)<input id="quiet" type="number" value="10" min=".1" step=".1"></label>
+<label>Fenêtre du même choc (ms)<input id="window" type="number" value="8" min=".1" step=".1"></label>
+<label>Incertitude mesurée (ms)<input id="uncertainty" type="number" min=".001" step=".001" placeholder="Inconnue"><small>Pour la comparaison entre deux voies, pas une valeur théorique.</small></label>
+<label>Pleine échelle positive<input id="clip" type="number" min=".000001" step="any" placeholder="Inconnue"><small>Exemple : 1 pour un enregistrement normalisé entre −1 et +1.</small></label></div>
+<p><label><input id="sync" type="checkbox"> Trois voies acquises sur une horloge commune, correspondance des voies et délais vérifiés</label></p>
+<div class="bar"><button id="run" type="button" class="primary">Analyser</button><button id="download" type="button" disabled>Télécharger le rapport texte</button></div>
+</section>
+<section class="panel" aria-labelledby="result-title"><h2 id="result-title">3. Résultat</h2><p class="warn">Les temps sont des estimations relatives au début du fichier. Des arrivées proches dans le temps sont compatibles avec un même événement, mais ne le prouvent pas.</p><pre id="report" aria-live="polite">Aucune analyse.</pre></section>
+<p class="sub">Le fichier est lu dans ton navigateur, sans téléversement. Le rapport n’exporte pas les signaux bruts. Outil non validé sur banc physique.</p>
+<script>
+const median = a => { const s = Array.from(a).sort((a,b)=>a-b); const i=Math.floor(s.length/2); return s.length%2?s[i]:(s[i-1]+s[i])/2; };
+function parseCSV(raw) {
+ if (typeof raw!=='string'||raw.length>8_000_000) throw Error('Use a CSV under 8 MB.');
+ const ls=raw.replace(/^\uFEFF/,'').trim().split(/\r?\n/).filter(s=>s.trim());
+ const dl=ls[0]?.includes(';')?';':',';
+ if(ls.shift()?.split(dl).map(x=>x.trim().toLowerCase()).join(',')!=='time_s,a,b,c') throw Error('Expected columns time_s,A,B,C.');
+ if(ls.length<100 || ls.length>150000) throw Error('Expected 100 to 150,000 samples.');
+ const data=ls.map((s,i)=>{const a=s.split(dl).map(x=>x.trim());const v=a.map(Number);if(a.length!==4||a.some(x=>!x)||v.some(x=>!Number.isFinite(x)||Math.abs(x)>1e8))throw Error('Invalid numeric data on line '+(i+2));return v;});
+ const t=data.map(x=>x[0]);const steps=t.slice(1).map((x,i)=>x-t[i]);
+ const dt=median(steps);
+ if(!(dt>0)||steps.some(x=>x<=0||Math.abs(x-dt)>dt*0.05)) throw Error('Timestamps must be increasing and uniform within 5%; no dropped rows.');
+ if(dt<0.000002||dt>0.005) throw Error('Sampling rates from 200 to 500,000 samples/s are supported.');
+ return {t,dt,vs:[1,2,3].map(i=>data.map(x=>x[i]))};
+}
+function analyze(raw, cfg={}) {
+ const {t,dt,vs}=parseCSV(raw),{quietMs=10,windowMs=8,uncertaintyMs=null,sync=false,clip=null}=cfg;
+ if(!Number.isFinite(quietMs)||quietMs<=0||!Number.isFinite(windowMs)||windowMs<=0||
+ (uncertaintyMs!==null&&(!Number.isFinite(uncertaintyMs)||uncertaintyMs<=0))||
+ (clip!==null&&(!Number.isFinite(clip)||clip<=0))) throw Error('Timing and scale settings must be positive.');
+ const k=Math.round(quietMs/1000/dt); if(k<12||k>t.length-20) throw Error('Quiet interval must contain at least 12 samples, leaving at least 20 for the event.');
+ const result={version:'0.1.0', samples:t.length,rateHz:1/dt,config:{quietMs,windowMs,uncertaintyMs,sync,clip},channels:[],status:'indeterminate',first:null,reasons:[],notes:['Timing consistency cannot prove a common physical source. No source location is estimated.']};
+ if(!sync||uncertaintyMs===null)result.reasons.push('Common-clock setup and measured timing uncertainty are not both declared.');
+ if(clip===null)result.reasons.push('Clipping level not supplied; cannot rule out clipping.');
+ for(const [i,v] of vs.entries()) {
+  const b=v.slice(0,k), center=median(b), amp=v.map(x=>Math.abs(x-center)), q=amp.slice(0,k);
+  const noise=1.4826*median(q);const qp=q.reduce((m,x)=>Math.max(m,x),0);const peak=amp.slice(k).reduce((m,x)=>Math.max(m,x),0);
+  const threshold=Math.max(6*noise, 1.15*qp, 0.06*peak, Number.EPSILON*32);
+  let on=-1;
+  for(let n=k;n+2<amp.length;n++){if(amp[n]>=threshold&&amp[n+1]>=threshold&&amp[n+2]>=threshold){on=n;break;}}
+  const code='ABC'[i], saturated=clip!==null&&v.some(x=>Math.abs(x)>=clip*0.999);
+  const good=on>=k+3&&peak>Math.max(qp*3,noise*9,Number.EPSILON*32)&&!saturated;
+  if(!good)result.reasons.push(code+': '+(saturated?'clipping or full-scale sample':on===-1?'no sustained event':on<k+3?'event too close to the quiet-window boundary':'event not sufficiently above the quiet baseline')+'.');
+  result.channels.push({channel:code,onsetMs:on<0?null:(t[on]-t[0])*1000,peak,baselinePeak:qp,threshold,clipped:saturated,usable:good});
+ }
+ if(result.channels.every(c=>c.usable)){
+   const ord=result.channels.slice().sort((a,b)=>a.onsetMs-b.onsetMs);
+   const spread=ord[2].onsetMs-ord[0].onsetMs, lead=ord[1].onsetMs-ord[0].onsetMs;
+   const minimum=Math.max(dt*4000,uncertaintyMs??0);
+   result.spreadMs=spread;result.leadMs=lead;result.minLeadMs=minimum;
+   if(spread>windowMs)result.reasons.push('Arrivals exceed the coincidence window; one common event is not supported.');
+   if(lead<=minimum)result.reasons.push('The first two arrivals cannot be separated at the stated timing resolution.');
+   if(!result.reasons.length){result.status='arrival_order_only';result.first=ord[0].channel;}
+ }
+ return result;
+}
+function makeExample(which='clear') {
+ const fs=8000, dt=1/fs, n=480;
+ const onset=({clear:[140,174,197],tie:[140,141,177],separate:[140,210,270],flat:[140,174,-1],continuing:[0,0,0],clipped:[140,174,197],C:[197,174,140]})[which]??[140,174,197];
+ const amp=which==='clipped'?[.40,.53,1.3]:[.25,.44,.78];
+ const lines=['time_s,A,B,C'];
+ for(let i=0;i<n;i++){const vals=onset.map((j,c)=>{const z=i-j;const noise=.001*Math.sin((i+2)*(c+1)*1.13);
+  const signal=j<0||z<0?0:which==='continuing'?amp[c]*Math.sin(i*.32+c):amp[c]*Math.exp(-z/45)*Math.cos(.28*z);
+  return Math.max(-1,Math.min(1,signal+noise)).toFixed(7);
+ });lines.push([(i*dt).toFixed(7),...vals].join(','));}
+ return lines.join('\n')+'\n';
+}
+
+const el=id=>document.getElementById(id);
+let report='', fixture=false, fileRead=0;
+function changed(){report='';el('download').disabled=true;el('report').textContent='Réglages modifiés. Relancer l’analyse.';}
+for(const k of ['quiet','window','uncertainty','clip','sync']) el(k).addEventListener('input',changed);
+el('signals').addEventListener('input',()=>{++fileRead;if(fixture){el('sync').checked=false;el('uncertainty').value='';el('clip').value='';}fixture=false;el('input-state').textContent='CSV saisi ou modifié manuellement : provenance non vérifiée.';changed();});
+el('sample').addEventListener('click',()=>{++fileRead;fixture=true;el('signals').value=makeExample(el('example').value);el('quiet').value='10';el('window').value='8';el('uncertainty').value='0.35';el('clip').value='1';el('sync').checked=true;el('input-state').textContent='Exemple synthétique chargé ; les réglages illustrent le test.';changed();});
+el('file').addEventListener('change',async()=>{const f=el('file').files[0];if(!f)return;const seq=++fileRead;fixture=false;el('signals').value='';el('sync').checked=false;el('uncertainty').value='';el('clip').value='';changed();try{if(f.size>8000000)throw Error('Fichier trop volumineux (8 Mo maximum).');const raw=await f.text();if(seq!==fileRead)return;el('signals').value=raw;el('input-state').textContent='Fichier local chargé. Vérifie les réglages du montage.';}catch(e){if(seq===fileRead)el('input-state').textContent=e.message;}});
+const numeric=id=>el(id).value.trim()===''?null:Number(el(id).value);
+const format=(v,n=3)=>v===null||v===undefined?'—':Number(v).toFixed(n);
+const labels=[[/Common-clock.*/,'Horloge commune et incertitude mesurée à confirmer.'],[/Clipping level.*/,'Pleine échelle inconnue : saturation impossible à écarter.'],[/clipping or full-scale sample/,'saturation ou pleine échelle atteinte'],[/no sustained event/,'aucun choc suffisamment net'],[/event too close to the quiet-window boundary/,'choc trop près de la fin de la fenêtre calme'],[/event not sufficiently above the quiet baseline/,'choc trop faible par rapport au bruit initial'],[/Arrivals exceed.*/,'Arrivées trop éloignées pour retenir un choc commun.'],[/The first two arrivals.*/,'Les deux premières arrivées ne sont pas séparables avec cette résolution.']];
+el('run').addEventListener('click',()=>{changed();try{const r=analyze(el('signals').value,{quietMs:numeric('quiet'),windowMs:numeric('window'),uncertaintyMs:numeric('uncertainty'),clip:numeric('clip'),sync:el('sync').checked});
+ const out=['BOUSSOLE À VIBRATIONS · RAPPORT v'+r.version,fixture?'Exemple synthétique — aucune mesure réelle.':'Fichier local — provenance et calibration déclarées par l’opérateur.',r.first?'Première arrivée estimée : capteur '+r.first+' (pas une localisation).':'INDÉTERMINÉ',r.samples+' échantillons, '+format(r.rateHz,1)+' Hz.','Début calme : '+r.config.quietMs+' ms ; coïncidence : '+r.config.windowMs+' ms ; incertitude : '+format(r.config.uncertaintyMs)+' ms ; pleine échelle : '+format(r.config.clip)+'.','Horloge commune et montage vérifiés : '+(r.config.sync?'déclarés':'non déclarés')+'.','','Voie | Arrivée (ms) | Pic | Bruit initial (pic) | Seuil'];
+ r.channels.forEach(c=>out.push(c.channel+' | '+format(c.onsetMs)+' | '+format(c.peak,6)+' | '+format(c.baselinePeak,6)+' | '+format(c.threshold,6)));
+ if(r.spreadMs!==undefined)out.push('Étendue des arrivées : '+format(r.spreadMs)+' ms ; avance sur la 2e voie : '+format(r.leadMs)+' ms.');
+ if(r.reasons.length)out.push('',...r.reasons.map(x=>'• '+labels.reduce((z,[a,b])=>z.replace(a,b),x)));
+ out.push('','Compatibilité temporelle seulement. Aucun diagnostic ou emplacement de source certifié.');
+ report=out.join('\n')+'\n';el('report').textContent=report;el('download').disabled=false;
+ }catch(e){el('report').textContent='CSV ou réglage invalide : '+e.message;}});
+el('download').addEventListener('click',()=>{if(!report)return;const a=document.createElement('a');const url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='rapport-boussole-vibrations.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
+</script></body></html>

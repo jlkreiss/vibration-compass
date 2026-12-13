@@ -1,0 +1,15 @@
+import vm from 'node:vm';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const ids={}, callbacks={}; let saved=null, clicks=0;
+for(const i of ['quiet','window','uncertainty','clip','sync','signals','input-state','report','download','sample','example','file','run'])ids[i]={value:'',checked:false,addEventListener:(e,fn)=>callbacks[i+':'+e]=fn};
+const document={getElementById:i=>ids[i],createElement:()=>({click(){clicks++;}})};
+const src=fs.readFileSync('Boussole-analyseur-hors-ligne.html','utf8');
+const URL={createObjectURL:b=>(saved=b,'blob:synthetic'),revokeObjectURL:()=>{}};
+vm.runInNewContext(src.match(/<script>([\s\S]*?)<\/script>/)[1],{document,URL,Blob,setTimeout:()=>{}});
+ids.example.value='clear'; callbacks['sample:click'](); callbacks['run:click']();assert.match(ids.report.textContent,/Première arrivée estimée : capteur A/);
+callbacks['download:click']();assert.equal(clicks,1);assert.match(await saved.text(),/Exemple synthétique/);
+ids.example.value='tie';callbacks['sample:click']();callbacks['run:click']();assert.match(ids.report.textContent,/INDÉTERMINÉ/);
+ids.signals.value='bad';callbacks['signals:input']();callbacks['run:click']();assert.equal(ids.download.disabled,true);
+ids.file.files=[new Blob([fs.readFileSync('exemples/clear.csv','utf8')])];await callbacks['file:change']();callbacks['run:click']();assert.match(ids.report.textContent,/INDÉTERMINÉ/);assert.doesNotMatch(ids.report.textContent,/Exemple synthétique/);
+console.log('PASS: sample, report export, abstention, malformed CSV, import resets calibration (simulated DOM). Browser rendering not exercised.');

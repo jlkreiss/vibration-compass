@@ -1,0 +1,16 @@
+PASS Earlier A even though C has largest amplitude
+PASS Earlier C on reversed fixture
+PASS tie yields abstention
+PASS separate yields abstention
+PASS flat yields abstention
+PASS continuing yields abstention
+PASS clipped yields abstention
+PASS Unknown synchronization yields abstention
+PASS Unknown clipping setting yields abstention
+PASS Invalid header rejected
+PASS Missing sample rejected
+PASS Empty sample rejected
+PASS Semicolon separators accepted
+PASS Measured timing uncertainty overrides lead
+14 tests passed; all signals synthetic.
+PASS: sample, report export, abstention, malformed CSV, import resets calibration (simulated DOM). Browser rendering not exercised.
