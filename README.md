@@ -1,5 +1,7 @@
 # Vibration Compass v0.1 · Boussole à vibrations
 
+[Lire en français](README.fr.md)
+
 **Find where to measure next when a surface buzzes.** Three wired contact sensors compare when a vibration reaches each point. The analyser reports the first arrival when the timing supports it, or says **indeterminate**. It does not locate a source or identify a person.
 
 An open-hardware project from **[The Rebel Marketer](https://therebelmarketer.jlkreiss.com)**, developed by **TRM Open Hardware Studio** with AI assistance. We publish editable designs and distinguish what we have measured from what we have only designed.
