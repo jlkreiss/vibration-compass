@@ -2,7 +2,7 @@
 
 **Find where to measure next when a surface buzzes.** Three wired contact sensors compare when a vibration reaches each point. The analyser reports the first arrival when the timing supports it, or says **indeterminate**. It does not locate a source or identify a person.
 
-An open-hardware project from **[The Rebel Marketer](https://therebelmarketer00.wixsite.com/the-rebel-marketer)**, developed by **TRM Open Hardware Studio** with AI assistance. We publish editable designs and distinguish what we have measured from what we have only designed.
+An open-hardware project from **[The Rebel Marketer](https://therebelmarketer.jlkreiss.com)**, developed by **TRM Open Hardware Studio** with AI assistance. We publish editable designs and distinguish what we have measured from what we have only designed.
 
 **Project status: unbuilt bench design.** The schematic passed KiCad's electrical rules check and the analyser passed 14 synthetic tests. No circuit has been assembled, no physical result has been measured, and the design is not validated for use in buildings.
 
